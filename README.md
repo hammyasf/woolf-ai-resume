@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+## Woolf Assessment: Full-Stack Engineer
 
-## Getting Started
+This repository implements the brief:
 
-First, run the development server:
+- Next.js app with TailwindCSS v4 and shadcn-style components
+- tRPC server with a single endpoint that accepts two PDFs (Job Description and CV)
+- Uses Gemini 1.5 Flash via `https://intertest.woolf.engineering/invoke` to analyze strengths, weaknesses, and match
+- React UI to upload the PDFs and display results
 
+### Tech
+- Next.js App Router, TypeScript, Bun
+- tRPC v11, React Query
+- Tailwind v4 (PostCSS plugin) + minimal shadcn-style UI primitives
+- Zod, SuperJSON
+
+### Setup
+1. Copy env vars:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
+cp .env.example .env.local
+```
+2. Paste your `WOOLF_GEMINI_TOKEN` from the assessment email into `.env.local`.
+3. Install deps (Bun):
+```bash
+bun install
+```
+4. Run dev server:
+```bash
 bun dev
 ```
+5. Open `http://localhost:3000` and upload two PDFs.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Notes
+- Rate limits enforced in-process: 20/min and 300/hr keyed by IP.
+- Request body follows `GenerateContentRequest` shape from VertexAI Types.
+- The AI response is expected to be JSON; if parsing fails, the raw text is shown.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Project Structure
+- `src/app/api/trpc/[trpc]/route.ts`: tRPC API endpoint
+- `src/server/routers/analyze.ts`: analyze mutation calling Gemini
+- `src/server/ai/gemini.ts`: request builder and fetch to Gemini endpoint
+- `src/app/(home)/upload-form.tsx`: UI to upload PDFs and show results
+- `src/trpc/*`: client and provider
+- `src/components/ui/*`: small UI primitives
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Submission
+1. Push to a public repo.
+2. Record a ~5 min Loom overview.
+3. Email links to `recruiting@woolf.university`, CC `Angela@woolf.university` with subject “Assessment Submission for Full-Stack Engineer - Your Name”.
