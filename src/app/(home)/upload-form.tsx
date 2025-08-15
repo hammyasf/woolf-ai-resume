@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { trpc } from "@/trpc/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle2, XCircle, Sparkles, ArrowRight, Clipboard } from "lucide-react";
+import { CheckCircle2, XCircle, Sparkles, ArrowRight, Clipboard, Download, Share2, Printer, Copy } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { AnalysisJson } from "@/types/analysis";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
@@ -77,6 +77,26 @@ export default function UploadForm() {
   const [result, setResult] = useState<AnalysisJson | string | null>(null);
   const [parsed, setParsed] = useState<AnalysisJson | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+
+  // Load from share link hash if present
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash;
+    const prefix = "#data=";
+    if (hash.startsWith(prefix)) {
+      try {
+        const json = atob(decodeURIComponent(hash.slice(prefix.length)));
+        const obj = parseAnalysisJson(json);
+        if (obj) {
+          setParsed(obj);
+          setResult(obj);
+        }
+      } catch {
+        // ignore invalid
+      }
+    }
+  }, []);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,11 +112,58 @@ export default function UploadForm() {
       const res = await mutation.mutateAsync({ jobPdfBase64, cvPdfBase64 });
       setResult(res.data);
       setParsed(parseAnalysisJson(res.data as AnalysisJson | string));
+      // Prepare a share link for convenience
+      try {
+        const obj = parseAnalysisJson(res.data as AnalysisJson | string);
+        if (obj && typeof window !== "undefined") {
+          const encoded = encodeURIComponent(btoa(JSON.stringify(obj)));
+          const link = `${window.location.origin}${window.location.pathname}#data=${encoded}`;
+          setShareLink(link);
+        } else {
+          setShareLink(null);
+        }
+      } catch {
+        setShareLink(null);
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       setError(message);
     }
   };
+
+  function formatAnalysisText(a: AnalysisJson): string {
+    return [
+      `Match Score: ${Math.round(a.matchScore)}%`,
+      "",
+      "Summary:",
+      a.summary,
+      "",
+      "Strengths:",
+      ...a.strengths.map((s) => `- ${s}`),
+      "",
+      "Weaknesses:",
+      ...a.weaknesses.map((s) => `- ${s}`),
+      "",
+      "Recommendations:",
+      ...a.recommendations.map((s) => `- ${s}`),
+    ].join("\n");
+  }
+
+  async function copyText(text: string) {
+    await navigator.clipboard.writeText(text);
+  }
+
+  function downloadJson(a: AnalysisJson) {
+    const blob = new Blob([JSON.stringify(a, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const aTag = document.createElement("a");
+    aTag.href = url;
+    aTag.download = "analysis.json";
+    document.body.appendChild(aTag);
+    aTag.click();
+    aTag.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="w-full max-w-3xl space-y-6">
@@ -134,7 +201,12 @@ export default function UploadForm() {
 
       {(mutation.isPending || result) && (
         <Card className="overflow-hidden border-0 shadow-xl rounded-2xl">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} className="bg-gradient-to-r from-pink-500 via-fuchsia-500 to-indigo-500 p-6">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} className="relative p-6 overflow-hidden">
+            <div className="absolute inset-0 -z-10">
+              <div className="absolute inset-0 bg-gradient-to-r from-pink-500/80 via-fuchsia-500/70 to-indigo-500/80" />
+              <div className="absolute -top-20 -left-20 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
+              <div className="absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
+            </div>
             <div className="flex items-center justify-between gap-6">
               <div>
                 <div className="inline-flex items-center gap-2 text-white/90">
@@ -171,6 +243,57 @@ export default function UploadForm() {
                 </div>
               )}
             </div>
+            {parsed && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="backdrop-blur-xl bg-white/10 border-white/20 text-white hover:bg-white/20"
+                  onClick={() => copyText(parsed.summary)}
+                  title="Copy summary"
+                >
+                  <Copy className="h-4 w-4 mr-2" /> Summary
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="backdrop-blur-xl bg-white/10 border-white/20 text-white hover:bg-white/20"
+                  onClick={() => copyText(formatAnalysisText(parsed))}
+                  title="Copy all"
+                >
+                  <Clipboard className="h-4 w-4 mr-2" /> Copy All
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="backdrop-blur-xl bg-white/10 border-white/20 text-white hover:bg-white/20"
+                  onClick={() => downloadJson(parsed)}
+                  title="Download JSON"
+                >
+                  <Download className="h-4 w-4 mr-2" /> JSON
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="backdrop-blur-xl bg-white/10 border-white/20 text-white hover:bg-white/20"
+                  onClick={() => window.print()}
+                  title="Print / Save as PDF"
+                >
+                  <Printer className="h-4 w-4 mr-2" /> Print
+                </Button>
+                {shareLink && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="backdrop-blur-xl bg-white/10 border-white/20 text-white hover:bg-white/20"
+                    onClick={() => copyText(shareLink)}
+                    title="Copy shareable link"
+                  >
+                    <Share2 className="h-4 w-4 mr-2" /> Share link
+                  </Button>
+                )}
+              </div>
+            )}
           </motion.div>
 
           <CardContent className="p-6 sm:p-8">
@@ -247,13 +370,13 @@ export default function UploadForm() {
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   <div className="lg:col-span-2">
                     <h3 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Summary</h3>
-                      <motion.div className="mt-3 rounded-2xl border bg-gradient-to-br from-white to-muted/30 p-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
+                      <motion.div className="mt-3 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
                         <p className="text-sm leading-6 whitespace-pre-wrap">{parsed.summary}</p>
                       </motion.div>
                   </div>
                   <div className="lg:col-span-1">
                     <h3 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Overall</h3>
-                      <motion.div className="mt-3 rounded-2xl border p-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
+                      <motion.div className="mt-3 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
                         {(() => {
                           const score = Math.max(0, Math.min(100, parsed.matchScore ?? 0));
                           return (
@@ -279,7 +402,7 @@ export default function UploadForm() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <motion.div className="rounded-2xl border p-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+                    <motion.div className="rounded-2xl border border-white/15 bg-white/5 backdrop-blur-xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                       <h4 className="font-semibold">Strengths</h4>
@@ -293,7 +416,7 @@ export default function UploadForm() {
                         ))}
                       </ul>
                     </motion.div>
-                    <motion.div className="rounded-2xl border p-5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+                    <motion.div className="rounded-2xl border border-white/15 bg-white/5 backdrop-blur-xl p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
                     <div className="flex items-center gap-2">
                       <XCircle className="h-5 w-5 text-rose-600" />
                       <h4 className="font-semibold">Weaknesses / Risks</h4>
@@ -313,7 +436,7 @@ export default function UploadForm() {
                   <h3 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">Recommendations</h3>
                     <div className="mt-3 grid gap-3">
                       {parsed.recommendations.map((rec, i) => (
-                        <motion.div key={i} className="group flex items-start justify-between gap-4 rounded-2xl border p-4 hover:shadow-sm transition" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}>
+                        <motion.div key={i} className="group flex items-start justify-between gap-4 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-xl p-4 hover:shadow-sm transition shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}>
                         <div className="flex items-start gap-3">
                           <div className="grid place-items-center h-8 w-8 rounded-full bg-gradient-to-br from-fuchsia-500 to-indigo-500 text-white text-sm font-semibold">
                             {i + 1}
