@@ -64,7 +64,8 @@ Ensure strict JSON with no extra commentary.`;
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      // The proxy expects the token directly in Authorization (no scheme)
+      Authorization: `${token.trim()}`,
     },
     body: JSON.stringify(requestBody),
   });
