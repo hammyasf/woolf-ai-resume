@@ -1,15 +1,30 @@
-import UploadForm from "@/app/(home)/upload-form";
+import UploadForm from "@/components/upload-form";
+import { Particles } from "@/components/magicui/particles";
+import type { Metadata } from "next";
+import HeroHeading from "@/components/HeroHeading";
+
+export const metadata: Metadata = {
+  title: "Upload & Analyze",
+  description:
+    "Upload a job description and a candidate CV to generate an AI-powered analysis and match score.",
+};
 
 export default function Home() {
   return (
-    <main className="min-h-screen w-full flex items-start justify-center p-8 sm:p-12">
-      <div className="w-full max-w-4xl">
-        <h1 className="text-2xl font-semibold mb-2">Woolf AI Resume Analyzer</h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          Upload a job description and a candidate CV (PDF). The server will analyze match, strengths, and weaknesses using Gemini.
-        </p>
-        <UploadForm />
+    <>
+      <div className="relative min-w-screen min-h-screen w-full h-full bg-black flex flex-col">
+        <div className="absolute inset-0">
+          <Particles />
+        </div>
+        <main className="min-h-full h-full w-full flex-1 flex items-center justify-center sm:p-12 z-10 container mx-auto">
+          <div className="space-y-10 w-full">
+            <HeroHeading />
+            <div className="w-full">
+              <UploadForm />
+            </div>
+          </div>
+        </main>
       </div>
-    </main>
+    </>
   );
 }
